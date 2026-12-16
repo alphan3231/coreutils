@@ -145,7 +145,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
             Err(e) => {
                 show!(USimpleError::new(
                     1,
-                    format!("{}: {}", file.display(), strip_errno(&e))
+                    format!("{}: {}", file.maybe_quote(), strip_errno(&e))
                 ));
                 continue;
             }

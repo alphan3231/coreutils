@@ -76,6 +76,17 @@ fn test_invalid_file() {
 }
 
 #[test]
+fn test_read_error_quotes_name() {
+    let (at, mut ucmd) = at_and_ucmd!();
+
+    at.mkdir("a b");
+
+    ucmd.arg("a b")
+        .fails_with_code(1)
+        .stderr_is("sum: 'a b': Is a directory\n");
+}
+
+#[test]
 fn test_invalid_file_does_not_stop_other_files() {
     // https://github.com/uutils/coreutils/issues/13131
     let (at, mut ucmd) = at_and_ucmd!();
