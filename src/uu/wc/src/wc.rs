@@ -280,7 +280,12 @@ impl<'a> Input<'a> {
     fn path_display(&self) -> String {
         match self {
             Self::Path(path) => locale_aware_shell_escape(path.as_os_str()),
-            Self::Stdin(_) => translate!("wc-standard-input"),
+            // GNU names an explicit `-` as given, and quotes "standard input"
+            // like a file name.
+            Self::Stdin(StdinKind::Explicit) => STDIN_REPR.to_string(),
+            Self::Stdin(StdinKind::Implicit) => {
+                locale_aware_shell_escape(OsStr::new(&translate!("wc-standard-input")))
+            }
         }
     }
 

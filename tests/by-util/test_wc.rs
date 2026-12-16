@@ -644,6 +644,22 @@ fn test_files0_stops_after_stdout_write_error() {
     );
 }
 
+/// A read error on standard input names it as GNU does: "-" when given
+/// explicitly, a quoted 'standard input' otherwise.
+#[uutests::wasi_ignore(ErrnoMessageMismatch)]
+#[cfg(unix)]
+#[rstest]
+#[case::implicit(&["-l"], "'standard input'")]
+#[case::explicit(&["-l", "-"], "-")]
+fn test_stdin_read_error_name(#[case] args: &[&str], #[case] name: &str) {
+    let (at, mut ucmd) = at_and_ucmd!();
+    at.mkdir("dir");
+    ucmd.args(args)
+        .set_stdin(std::fs::File::open(at.plus("dir")).unwrap())
+        .fails_with_code(1)
+        .stderr_is(format!("wc: {name}: Is a directory\n"));
+}
+
 #[test]
 fn files0_from_dir() {
     #[cfg(not(windows))]
