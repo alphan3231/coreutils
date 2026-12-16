@@ -10,7 +10,7 @@ use std::env;
 use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::fs::File;
-use std::io::{BufRead, BufReader, ErrorKind, Write, stdout};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write, stdout};
 use std::path::Path;
 
 use clap::{Arg, ArgAction, Command};
@@ -191,18 +191,17 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
             ));
         }
         [file_arg] => {
-            let result = if *file_arg == "-" {
-                let fin = BufReader::new(std::io::stdin());
+            let path = Path::new(&file_arg);
+            let read_error = |e: &std::io::Error| {
+                USimpleError::new(
+                    1,
+                    translate!("dircolors-error-read", "path" => path.maybe_quote(), "error" => strip_errno(e)),
+                )
+            };
+            let input: Box<dyn Read> = if *file_arg == "-" {
                 // For example, for echo "owt 40;33"|dircolors -b -
-                parse(fin.lines().map_while(Result::ok), out_format, "-")
+                Box::new(std::io::stdin())
             } else {
-                let path = Path::new(&file_arg);
-                let read_error = |e: &std::io::Error| {
-                    USimpleError::new(
-                        1,
-                        translate!("dircolors-error-read", "path" => path.maybe_quote(), "error" => strip_errno(e)),
-                    )
-                };
                 // Windows detects a directory as error of open instead of read
                 let file = File::open(path).map_err(|e| {
                     if cfg!(windows) && path.is_dir() {
@@ -214,16 +213,17 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
                         e.map_err_context(|| path.maybe_quote().to_string())
                     }
                 })?;
-                let mut lines = Vec::new();
-                for line in BufReader::new(file).lines() {
-                    match line {
-                        Ok(line) => lines.push(line),
-                        Err(e) if e.kind() == ErrorKind::InvalidData => break,
-                        Err(e) => return Err(read_error(&e)),
-                    }
-                }
-                parse(lines.into_iter(), out_format, &path.to_string_lossy())
+                Box::new(file)
             };
+            let mut lines = Vec::new();
+            for line in BufReader::new(input).lines() {
+                match line {
+                    Ok(line) => lines.push(line),
+                    Err(e) if e.kind() == ErrorKind::InvalidData => break,
+                    Err(e) => return Err(read_error(&e)),
+                }
+            }
+            let result = parse(lines.into_iter(), out_format, &path.to_string_lossy());
 
             result.map_err(|s| USimpleError::new(1, s))?
         }

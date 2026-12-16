@@ -242,6 +242,18 @@ fn test_dircolors_for_dir_as_file() {
         .stderr_only("dircolors: dir: read error: Is a directory\n");
 }
 
+#[uutests::wasi_ignore(ErrnoMessageMismatch)]
+#[test]
+#[cfg(unix)]
+fn test_dircolors_stdin_read_error() {
+    let (at, mut ucmd) = at_and_ucmd!();
+    at.mkdir("dir");
+    ucmd.args(&["-b", "-"])
+        .set_stdin(std::fs::File::open(at.plus("dir")).unwrap())
+        .fails_with_code(1)
+        .stderr_only("dircolors: -: read error: Is a directory\n");
+}
+
 #[test]
 fn test_dircolors_missing_file() {
     new_ucmd!()
