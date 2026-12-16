@@ -6,6 +6,7 @@
 // spell-checker:ignore (paths) gnutest ronna quetta unitless
 
 use rstest::rstest;
+use uutests::at_and_ucmd;
 use uutests::new_ucmd;
 
 #[test]
@@ -2241,4 +2242,15 @@ fn test_missing_i_suffix_shows_input_as_given(#[case] args: &[&str], #[case] inp
         .stderr_only(format!(
             "numfmt: missing 'i' suffix in input: '{input}' (e.g Ki/Mi/Gi)\n"
         ));
+}
+
+#[uutests::wasi_ignore(ErrnoMessageMismatch)]
+#[test]
+#[cfg(unix)]
+fn test_stdin_read_error() {
+    let (at, mut ucmd) = at_and_ucmd!();
+    at.mkdir("dir");
+    ucmd.set_stdin(std::fs::File::open(at.plus("dir")).unwrap())
+        .fails_with_code(1)
+        .stderr_only("numfmt: error reading input: Is a directory\n");
 }

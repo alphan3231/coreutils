@@ -23,7 +23,7 @@ use std::io::{BufRead, BufWriter, IsTerminal, Write, stderr};
 use std::str::FromStr;
 
 use uucore::display::Quotable;
-use uucore::error::{FromIo, UResult};
+use uucore::error::{FromIo, UResult, strip_errno};
 use uucore::i18n::decimal::locale_grouping_separator;
 use uucore::parser::parse_size::{IEC_BASES, SI_BASES};
 use uucore::parser::shortcut_value_parser::ShortcutValueParser;
@@ -193,9 +193,12 @@ fn handle_buffer_to<R: BufRead>(
 
     loop {
         buf.clear();
-        let n = input
-            .read_until(terminator, &mut buf)
-            .map_err(|e| NumfmtError::IoError(e.to_string()))?;
+        let n = input.read_until(terminator, &mut buf).map_err(|e| {
+            NumfmtError::IoError(translate!(
+                "numfmt-error-reading-input",
+                "error" => strip_errno(&e)
+            ))
+        })?;
         if n == 0 {
             break;
         }
@@ -761,10 +764,12 @@ mod tests {
         let mock_buffer = MockBuffer {};
         let result = handle_buffer(BufReader::new(mock_buffer), &get_valid_options())
             .expect_err("returned Ok after receiving IO error");
-        let result_debug = format!("{result:?}");
+        assert!(format!("{result:?}").starts_with("IoError("));
         let result_display = format!("{result}");
-        assert_eq!(result_debug, "IoError(\"broken pipe\")");
-        assert_eq!(result_display, "broken pipe");
+        assert!(
+            result_display.contains("numfmt-error-reading-input")
+                || result_display == "error reading input: broken pipe"
+        );
         assert_eq!(result.code(), 1);
     }
 
@@ -775,10 +780,12 @@ mod tests {
         options.header = 0;
         let result = handle_buffer(BufReader::new(mock_buffer), &options)
             .expect_err("returned Ok after receiving IO error");
-        let result_debug = format!("{result:?}");
+        assert!(format!("{result:?}").starts_with("IoError("));
         let result_display = format!("{result}");
-        assert_eq!(result_debug, "IoError(\"broken pipe\")");
-        assert_eq!(result_display, "broken pipe");
+        assert!(
+            result_display.contains("numfmt-error-reading-input")
+                || result_display == "error reading input: broken pipe"
+        );
         assert_eq!(result.code(), 1);
     }
 
